@@ -1,0 +1,136 @@
+import React, { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { Button, Checkbox, Chip, Dialog, HelperText, IconButton, List, Portal, Text, TextInput } from 'react-native-paper';
+import * as Crypto from 'expo-crypto';
+import { colors, MetricTile, ui } from '../components/ui';
+import { localDay, parseDay, parseInput, shiftDay } from '../domain/day';
+import { mealTotals, waterTotal } from '../domain/diary';
+import { useDiaryStore } from '../store/useDiaryStore';
+import * as repo from '../data/diaryRepository';
+import { exercises } from '../data/catalog';
+
+export function DiaryScreen({ section }: { section: string }) {
+  const { day: dayKey, snapshot, busy, error, message, selectDay, refresh, mutate, importHealth } = useDiaryStore();
+  const [open, setOpen] = useState<string | undefined>(section);
+  const [validation, setValidation] = useState<string | null>(null);
+  const [privacy, setPrivacy] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [steps, setSteps] = useState(''); const [sleep, setSleep] = useState('');
+  const [water, setWater] = useState('250');
+  const [meal, setMeal] = useState({ name: '', kcal: '', proteinG: '', fatG: '', carbsG: '' });
+  const [energy, setEnergy] = useState(String(snapshot?.day.checkIn?.energy ?? 5));
+  const [soreness, setSoreness] = useState(String(snapshot?.day.checkIn?.soreness ?? 0));
+  const [pain, setPain] = useState(snapshot?.day.checkIn?.pain ?? false);
+  const [goalSteps, setGoalSteps] = useState(snapshot?.goals.steps?.toString() ?? '');
+  const [goalWater, setGoalWater] = useState(snapshot?.goals.waterMl?.toString() ?? '');
+  useEffect(() => { setOpen(section); }, [section]);
+  const checked = async (action: () => Promise<void>) => {
+    setValidation(null);
+    try { await action(); } catch (e) { setValidation(e instanceof Error ? e.message : 'Проверьте данные'); }
+  };
+  if (!snapshot) return <View style={ui.page}><Text>{error ?? 'Загружаем дневник…'}</Text><Button loading={busy} disabled={busy} onPress={() => void refresh()}>Обновить</Button></View>;
+  const { day } = snapshot;
+  const totals = mealTotals(day);
+  const accordion = (id: string) => ({ expanded: open === id, onPress: () => setOpen(open === id ? undefined : id) });
+  return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
+      <Text style={ui.eyebrow}>ТВОЙ РИТМ</Text><Text variant="headlineLarge" style={{ fontWeight: '700' }}>Дневник</Text>
+      <View style={[ui.row, { justifyContent: 'space-between' }]}>
+        <IconButton icon="chevron-left" accessibilityLabel="Предыдущий день" disabled={busy} onPress={() => void selectDay(shiftDay(dayKey, -1))} />
+        <View style={{ flex: 1 }}><Text style={{ textAlign: 'center' }} variant="titleMedium">{parseDay(dayKey).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</Text><Text style={[ui.muted, { textAlign: 'center' }]} variant="bodySmall">{dayKey === localDay() ? 'Сегодня' : day.timeZone}</Text></View>
+        <IconButton icon="chevron-right" accessibilityLabel="Следующий день" disabled={busy || dayKey >= localDay()} onPress={() => void selectDay(shiftDay(dayKey, 1))} />
+      </View>
+      <View style={ui.row}><Button disabled={busy || dayKey === localDay()} onPress={() => void selectDay(localDay())}>Сегодня</Button><Button icon="refresh" loading={busy} disabled={busy} onPress={() => void refresh()}>Обновить экран</Button></View>
+      {(error || validation) && <HelperText type="error" visible accessibilityLiveRegion="polite">{validation ?? error}</HelperText>}
+      {message && <Text accessibilityLiveRegion="polite" style={{ color: colors.teal }}>{message}</Text>}
+      <View style={ui.row}><MetricTile title="Шаги" unit="шагов" metric={day.steps} /><MetricTile title="Сон" value={day.sleepMinutes.value === null ? undefined : `${Math.floor(day.sleepMinutes.value / 60)} ч ${day.sleepMinutes.value % 60}`} unit="мин" metric={day.sleepMinutes} /></View>
+      <View style={ui.card}><Text variant="titleMedium">За этот день: {snapshot.dayEnergy} энергии</Text><Text style={ui.muted} variant="bodySmall">200 шагов = 1 энергия, максимум 60. Повторный импорт не добавляет награду второй раз. Исправление шагов пересчитывает баланс.</Text></View>
+
+      <List.Accordion title="Активность и Health" description="Шаги, сон, источники данных" left={p => <List.Icon {...p} icon="heart-pulse" />} {...accordion('health')}>
+        <View style={ui.stack}>
+          <Button mode="contained" disabled={busy} onPress={() => setPrivacy(true)}>Подключить Health</Button>
+          <Button mode="outlined" disabled={busy} onPress={() => void importHealth(false)}>Импортировать выбранный день</Button>
+          <Text variant="bodySmall" style={ui.muted}>Успешный импорт заменяет ручные значения шагов и сна за этот день. Ночное окно сна: с 18:00 предыдущего дня до 12:00 выбранного дня, не позже текущего времени.</Text>
+          <MetricTile title="Активные калории" unit="ккал" metric={day.activeKcal} />
+          <Text variant="bodySmall" style={ui.muted}>Это активный расход, а не суточный общий расход. Он не определяет пищевые цели и не даёт игровых бонусов.</Text>
+          {(day.sleepMinutes.sources.length > 1 || snapshot.sleepSource) && <View style={ui.stack}>
+            <Text variant="titleSmall">Источник сна</Text>
+            <Text variant="bodySmall" style={ui.muted}>При нескольких источниках выберите основной, затем повторите импорт.</Text>
+            {day.sleepMinutes.sources.map(source => <Chip key={source} selected={snapshot.sleepSource === source} disabled={busy} onPress={() => void mutate(() => repo.saveSleepSource(source), 'Источник выбран. Повторите импорт.')}>{source}</Chip>)}
+            {snapshot.sleepSource && <Text variant="bodySmall">Выбран: {snapshot.sleepSource}</Text>}
+            <Button disabled={busy} onPress={() => void mutate(() => repo.saveSleepSource(null), 'Выбор источника сброшен')}>Сбросить выбор</Button>
+          </View>}
+          <Text variant="titleMedium">Ввести вручную</Text>
+          <TextInput mode="outlined" label="Шаги за день" keyboardType="number-pad" value={steps} onChangeText={setSteps} disabled={busy} />
+          <TextInput mode="outlined" label="Сон, часы (например 7,5)" keyboardType="decimal-pad" value={sleep} onChangeText={setSleep} disabled={busy} />
+          <Text style={ui.muted} variant="bodySmall">Пустое поле оставляет прежнее значение. Ручной ввод заменяет итог, а не прибавляет его.</Text>
+          <Button mode="outlined" disabled={busy} onPress={() => void checked(async () => {
+            const values = { steps: steps.trim() ? parseInput(steps, 'Шаги', 0, 1e6, true) : undefined, sleepMinutes: sleep.trim() ? Math.round(parseInput(sleep, 'Сон', 0, 24) * 60) : undefined };
+            if (await mutate(d => repo.saveManualActivity(d, values), 'Активность сохранена')) { setSteps(''); setSleep(''); }
+          })}>Сохранить активность</Button>
+          <Button textColor={colors.error} disabled={busy} onPress={() => setConfirmClear(true)}>Удалить активность этого дня</Button>
+        </View>
+      </List.Accordion>
+
+      <List.Accordion title="Вода" description={`${waterTotal(day)} мл записано`} left={p => <List.Icon {...p} icon="water-outline" />} {...accordion('water')}>
+        <View style={ui.stack}>
+          <View style={ui.row}>{[150, 250, 500].map(ml => <Chip key={ml} selected={water === String(ml)} disabled={busy} onPress={() => setWater(String(ml))}>{ml} мл</Chip>)}</View>
+          <TextInput mode="outlined" label="Порция, мл" value={water} onChangeText={setWater} keyboardType="number-pad" disabled={busy} />
+          <Button mode="contained" disabled={busy} onPress={() => void checked(async () => { const ml = parseInput(water, 'Вода', 1, 3000, true); await mutate(d => repo.addWater(d, { id: Crypto.randomUUID(), ml, createdAt: new Date().toISOString() }), `Записано ${ml} мл`); })}>Добавить воду</Button>
+          {day.water.map(entry => <View key={entry.id} style={ui.row}><Text style={{ flex: 1 }}>{entry.ml} мл · {new Date(entry.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</Text><IconButton icon="undo" accessibilityLabel={`Отменить запись ${entry.ml} мл`} disabled={busy} onPress={() => void mutate(d => repo.deleteEntry(d, 'water', entry.id), 'Запись воды отменена')} /></View>)}
+        </View>
+      </List.Accordion>
+
+      <List.Accordion title="Питание" description={`${Math.round(totals.kcal)} ккал · Б ${Math.round(totals.proteinG)} / Ж ${Math.round(totals.fatG)} / У ${Math.round(totals.carbsG)}`} left={p => <List.Icon {...p} icon="silverware-fork-knife" />} {...accordion('food')}>
+        <View style={ui.stack}>
+          <Text style={ui.muted}>Запишите данные порции с упаковки или по собственному расчёту. Калории и макросы не рассчитываются автоматически.</Text>
+          <TextInput mode="outlined" label="Название еды" value={meal.name} onChangeText={v => setMeal(m => ({ ...m, name: v }))} maxLength={80} disabled={busy} />
+          {(['kcal', 'proteinG', 'fatG', 'carbsG'] as const).map((key, i) => <TextInput key={key} mode="outlined" label={['Калории, ккал', 'Белки, г', 'Жиры, г', 'Углеводы, г'][i]} value={meal[key]} keyboardType="decimal-pad" disabled={busy} onChangeText={v => setMeal(m => ({ ...m, [key]: v }))} />)}
+          <Button mode="contained" disabled={busy} onPress={() => void checked(async () => {
+            const entry = { id: Crypto.randomUUID(), name: meal.name.trim(), kcal: parseInput(meal.kcal, 'Калории', 0, 10000), proteinG: parseInput(meal.proteinG, 'Белки', 0, 2000), fatG: parseInput(meal.fatG, 'Жиры', 0, 2000), carbsG: parseInput(meal.carbsG, 'Углеводы', 0, 2000), createdAt: new Date().toISOString() };
+            if (await mutate(d => repo.addMeal(d, entry), 'Приём пищи сохранён')) setMeal({ name: '', kcal: '', proteinG: '', fatG: '', carbsG: '' });
+          })}>Добавить приём пищи</Button>
+          {day.meals.map(entry => <View key={entry.id} style={ui.card}><View style={ui.row}><Text variant="titleMedium" style={{ flex: 1 }}>{entry.name}</Text><IconButton icon="delete-outline" accessibilityLabel={`Удалить ${entry.name}`} disabled={busy} onPress={() => void mutate(d => repo.deleteEntry(d, 'meals', entry.id), 'Запись питания удалена')} /></View><Text>{entry.kcal} ккал · Б {entry.proteinG} / Ж {entry.fatG} / У {entry.carbsG}</Text></View>)}
+        </View>
+      </List.Accordion>
+
+      <List.Accordion title="Самочувствие" description={day.checkIn ? 'Отметка сохранена' : 'Оцените свой день'} left={p => <List.Icon {...p} icon="weather-partly-cloudy" />} {...accordion('checkin')}>
+        <View style={ui.stack}>
+          <TextInput label="Бодрость 1–10 (10 — полон сил)" mode="outlined" value={energy} onChangeText={setEnergy} keyboardType="number-pad" disabled={busy} />
+          <TextInput label="Болезненность мышц 0–10" mode="outlined" value={soreness} onChangeText={setSoreness} keyboardType="number-pad" disabled={busy} />
+          <Checkbox.Item label="Есть боль или недомогание" status={pain ? 'checked' : 'unchecked'} disabled={busy} onPress={() => setPain(v => !v)} />
+          <Button mode="contained" disabled={busy} onPress={() => void checked(async () => { const checkIn = { energy: parseInput(energy, 'Бодрость', 1, 10, true), soreness: parseInput(soreness, 'Болезненность', 0, 10, true), pain, createdAt: new Date().toISOString() }; await mutate(d => repo.saveCheckIn(d, checkIn), 'Самочувствие сохранено'); })}>Сохранить отметку</Button>
+          <Text style={ui.muted} variant="bodySmall">Это субъективная отметка. Приложение не измеряет состояние ЦНС и не ставит диагнозы.</Text>
+        </View>
+      </List.Accordion>
+
+      <List.Accordion title="Личные цели" description="Шаги и вода · можно оставить пустыми" left={p => <List.Icon {...p} icon="target" />} {...accordion('goals')}>
+        <View style={ui.stack}>
+          <Text style={ui.muted}>Задайте собственные ориентиры. Они не являются рекомендацией приложения и не меняют курс игровых наград.</Text>
+          <TextInput mode="outlined" label="Цель шагов" value={goalSteps} onChangeText={setGoalSteps} keyboardType="number-pad" disabled={busy} />
+          <TextInput mode="outlined" label="Цель воды, мл" value={goalWater} onChangeText={setGoalWater} keyboardType="number-pad" disabled={busy} />
+          <Button mode="outlined" disabled={busy} onPress={() => void checked(async () => { const goals = { steps: goalSteps.trim() ? parseInput(goalSteps, 'Цель шагов', 1, 1e6, true) : null, waterMl: goalWater.trim() ? parseInput(goalWater, 'Цель воды', 1, 20000, true) : null }; await mutate(() => repo.saveGoals(goals), 'Личные цели сохранены'); })}>Сохранить цели</Button>
+        </View>
+      </List.Accordion>
+
+      <List.Accordion title="История тренировок" description={`${snapshot.workouts.length} за выбранный день`} left={p => <List.Icon {...p} icon="book-open-page-variant-outline" />} {...accordion('history')}>
+        <View style={ui.stack}>
+          {!snapshot.workouts.length && <Text style={ui.muted}>В этот день тренировок пока нет.</Text>}
+          {snapshot.workouts.map(workout => <View style={ui.card} key={workout.id}>
+            <Text variant="titleMedium">{new Date(workout.startedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} · {workout.status === 'completed' ? 'Завершена' : 'В процессе'}</Text>
+            <Text style={ui.muted}>{workout.sets.length} подходов · RPE сессии {workout.sessionRpe ?? '—'}</Text>
+            {workout.sets.map(s => <Text key={s.id}>{exercises.find(e => e.id === s.exerciseId)?.name ?? s.exerciseId}: {s.loadKg} кг × {s.reps} · RPE {s.rpe ?? '—'}{s.kind === 'warmup' ? ' · разминка' : ''}</Text>)}
+          </View>)}
+        </View>
+      </List.Accordion>
+    </ScrollView>
+    <Portal>
+      <Dialog visible={privacy} onDismiss={() => setPrivacy(false)}>
+        <Dialog.Title>Данные здоровья</Dialog.Title>
+        <Dialog.ScrollArea><ScrollView contentContainerStyle={{ paddingVertical: 16, gap: 12 }}><Text>ForgeRealms запрашивает чтение шагов, стадий сна и активных калорий. Данные сохраняются только в локальной базе приложения; облачной отправки и записи в Health в этой версии нет.</Text><Text>Импорт запускается только по вашей кнопке. Можно отказать в любом разрешении и вести дневник вручную. Для удаления локальной активности используйте кнопку в дневнике, для отзыва разрешений — настройки HealthKit или Health Connect.</Text><Text>Нужна нативная сборка приложения. Если Health недоступен, ручной дневник продолжит работать.</Text></ScrollView></Dialog.ScrollArea>
+        <Dialog.Actions><Button onPress={() => setPrivacy(false)}>Позже</Button><Button onPress={() => { setPrivacy(false); void importHealth(true); }}>Продолжить</Button></Dialog.Actions>
+      </Dialog>
+      <Dialog visible={confirmClear} onDismiss={() => setConfirmClear(false)}><Dialog.Title>Удалить активность?</Dialog.Title><Dialog.Content><Text>Шаги, сон, активные калории и энергия за {dayKey} будут удалены из приложения. Вода, питание и тренировки сохранятся. Оригиналы в Health останутся.</Text></Dialog.Content><Dialog.Actions><Button onPress={() => setConfirmClear(false)}>Отмена</Button><Button onPress={() => { setConfirmClear(false); void mutate(d => repo.clearActivity(d), 'Локальная активность удалена'); }}>Удалить</Button></Dialog.Actions></Dialog>
+    </Portal>
+  </KeyboardAvoidingView>;
+}

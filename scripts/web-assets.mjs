@@ -1,0 +1,11 @@
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+const directory = resolve(process.argv[2] ?? 'dist');
+await mkdir(directory, { recursive: true });
+await copyFile('node_modules/sql.js/dist/sql-wasm-browser.wasm', resolve(directory, 'sql-wasm-browser.wasm'));
+await copyFile('assets/forma-reminders-sw.js', resolve(directory, 'forma-reminders-sw.js'));
+const path = resolve(directory, 'index.html');
+let html = await readFile(path, 'utf8');
+const favicon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#151916"/><path d="M11 24V8h13v4h-9v3h7v4h-7v5z" fill="#b4ed79"/></svg>');
+html = html.replace('</head>', `<meta name="description" content="Forma — тренировки, питание и прогресс в одном фитнес-дневнике."/><meta name="theme-color" content="#151916"/><link rel="icon" href="${favicon}"/></head>`);
+await writeFile(path, html);

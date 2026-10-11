@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+.preview/
+preview/private/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.env
+.env.local
+*.log
+dist/
+*.zip
+*.tar.gz
+design-qa*
