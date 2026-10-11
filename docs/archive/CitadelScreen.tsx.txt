@@ -1,0 +1,61 @@
+import React from 'react';
+import { ScrollView, View, StyleSheet } from 'react-native';
+import { ActivityIndicator, Button, Icon, ProgressBar, Text } from 'react-native-paper';
+import { colors, ResourcePill, ui } from '../components/ui';
+import { checkInMessage, currentMetric, waterTotal } from '../domain/diary';
+import { useDiaryStore } from '../store/useDiaryStore';
+
+export function CitadelScreen({ navigate }: { navigate: (tab: 'workout' | 'diary', section?: string) => void }) {
+  const { snapshot, busy, error, refresh } = useDiaryStore();
+  if (!snapshot) return <View style={ui.page}>{busy ? <ActivityIndicator /> : <Text>{error ?? 'Загружаем цитадель…'}</Text>}<Button disabled={busy} onPress={() => void refresh()}>Повторить</Button></View>;
+  const { day, goals } = snapshot;
+  const recovery = checkInMessage(day);
+  const steps = day.steps.value;
+  const water = waterTotal(day);
+  const sets = snapshot.workouts.reduce((s, w) => s + w.sets.filter(set => set.kind === 'working').length, 0);
+  return <ScrollView contentContainerStyle={ui.page}>
+    <View style={ui.row}><View style={{ flex: 1 }}><Text style={ui.eyebrow}>FORGEREALMS</Text><Text variant="headlineLarge" style={{ fontWeight: '700' }}>Твоя цитадель</Text></View><Icon source="shield-sun-outline" size={32} color={colors.teal} /></View>
+    <Text style={ui.muted}>Строй свой мир в собственном темпе.</Text>
+    {error && <Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</Text>}
+    <View style={styles.world} accessibilityLabel="Цитадель с кузницей, обсерваторией и святилищем" accessible>
+      <View style={styles.orbit} /><View style={styles.moon} />
+      <View style={styles.skyLabel}><Icon source={recovery.recovery ? 'weather-cloudy' : 'weather-night'} size={18} color={colors.amber} /><Text variant="labelSmall" style={{ color: colors.amber }}>{recovery.recovery ? 'ВРЕМЯ ВОССТАНОВЛЕНИЯ' : 'НОВАЯ ГЛАВА'}</Text></View>
+      <View style={styles.skyline}>
+        <View style={[styles.tower, { height: 92 }]}><Icon source="fire" size={30} color={colors.amber} /><View style={styles.window} /></View>
+        <View style={[styles.tower, styles.keep]}><View style={styles.battlement} /><Icon source="shield-star-outline" size={54} color={colors.teal} /><View style={styles.gate} /></View>
+        <View style={[styles.tower, { height: 112 }]}><Icon source="star-four-points-outline" size={28} color={colors.teal} /><View style={styles.window} /></View>
+      </View>
+      <View style={styles.foundation} />
+      <Text variant="labelMedium" style={{ color: colors.muted, textAlign: 'center', marginTop: 15 }}>Каждое сохранённое действие имеет значение</Text>
+    </View>
+    <View style={ui.row}><ResourcePill icon="diamond-stone" value={snapshot.matter} label="Материя" tint={colors.amber} /><ResourcePill icon="lightning-bolt" value={snapshot.energy} label="Энергия" tint={colors.teal} /></View>
+    <Text variant="bodySmall" style={ui.muted}>Локальные ресурсы · энергия пересчитывается при исправлении шагов.</Text>
+    <View style={[ui.card, { borderLeftWidth: 3, borderLeftColor: recovery.recovery ? colors.amber : colors.teal }]}>
+      <Text style={ui.eyebrow}>СВЯТИЛИЩЕ</Text><Text variant="titleLarge">{recovery.title}</Text><Text style={ui.muted}>{recovery.detail}</Text>
+      <Button mode="text" disabled={busy} onPress={() => navigate('diary', 'checkin')}>Отметить самочувствие</Button>
+    </View>
+    <Button icon="dumbbell" mode="contained" contentStyle={{ minHeight: 56 }} disabled={busy} onPress={() => navigate('workout')}>Открыть кузницу силы</Button>
+    <View style={ui.card}><Text variant="titleLarge">Ритм дня</Text>
+      <View style={ui.row}><Icon source="walk" size={22} color={colors.teal} /><Text style={{ flex: 1 }}>Шаги</Text><Text>{steps?.toLocaleString('ru-RU') ?? '—'}{goals.steps ? ` / ${goals.steps.toLocaleString('ru-RU')}` : ''}</Text></View>
+      {goals.steps && currentMetric(day.steps) && steps !== null ? <ProgressBar progress={Math.min(1, steps / goals.steps)} color={colors.teal} /> : <Text variant="bodySmall" style={ui.muted}>{!currentMetric(day.steps) ? 'Обновите данные или введите шаги в дневнике' : 'Личную цель можно задать в дневнике'}</Text>}
+      <View style={ui.row}><Icon source="water-outline" size={22} color={colors.teal} /><Text style={{ flex: 1 }}>Вода</Text><Text>{water} {goals.waterMl ? `/ ${goals.waterMl} ` : ''}мл</Text></View>
+      {goals.waterMl ? <ProgressBar progress={Math.min(1, water / goals.waterMl)} color={colors.teal} /> : null}
+      <Button mode="outlined" disabled={busy} onPress={() => navigate('diary', 'water')}>Записать воду</Button>
+    </View>
+    <View style={ui.row}><View style={[ui.card, { flex: 1, minWidth: 130 }]}><Text style={ui.value}>{sets}</Text><Text style={ui.muted}>рабочих подходов сегодня</Text></View><View style={[ui.card, { flex: 1, minWidth: 130 }]}><Text style={ui.value}>{snapshot.totalCompletedWorkouts}</Text><Text style={ui.muted}>тренировок завершено</Text></View></View>
+    <Button icon="book-open-page-variant-outline" mode="text" disabled={busy} onPress={() => navigate('diary', 'history')}>Обсерватория · история тренировок</Button>
+  </ScrollView>;
+}
+const styles = StyleSheet.create({
+  world: { minHeight: 286, backgroundColor: '#15242B', borderRadius: 24, borderWidth: 1, borderColor: '#2D4850', overflow: 'hidden', padding: 20 },
+  orbit: { position: 'absolute', width: 250, height: 250, borderRadius: 125, borderColor: '#285057', borderWidth: 1, right: -65, top: -65 },
+  moon: { position: 'absolute', right: 28, top: 38, width: 28, height: 28, borderRadius: 14, backgroundColor: '#7DE8DA', opacity: 0.7 },
+  skyLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  skyline: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', marginTop: 28, gap: 10 },
+  tower: { width: 56, borderWidth: 1, borderColor: '#46616C', backgroundColor: '#253B46', alignItems: 'center', paddingTop: 14 },
+  keep: { width: 100, height: 140, backgroundColor: '#2C4650' },
+  battlement: { position: 'absolute', top: -8, width: 100, height: 12, borderWidth: 3, borderColor: '#68838A', backgroundColor: '#2C4650' },
+  window: { width: 10, height: 18, backgroundColor: '#FFD18B', marginTop: 12, opacity: 0.85 },
+  gate: { width: 24, height: 38, backgroundColor: '#102027', borderTopLeftRadius: 12, borderTopRightRadius: 12, position: 'absolute', bottom: 0 },
+  foundation: { height: 12, backgroundColor: '#3E5C63', marginHorizontal: 8, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
+});
