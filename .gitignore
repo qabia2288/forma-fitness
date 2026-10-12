@@ -1,6 +1,8 @@
 node_modules/
 .expo/
 .preview/
+android/
+ios/
 preview/private/
 *.db
 *.db-wal

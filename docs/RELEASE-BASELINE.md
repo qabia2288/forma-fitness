@@ -22,9 +22,14 @@
 | TypeScript | `npm run typecheck` | пройдено |
 | Domain/repository/storage tests | `npm test` | 65 passed |
 | Web production export | `npm run build` | пройдено |
+| Android debug APK | `:app:assembleDebug` | пройдено |
 
 Web-сборка создала каталог `dist`. GitHub Actions повторяет эти проверки на
 Ubuntu с Node 22.13.0 и сохраняет `dist` как artifact.
+
+Android debug APK создан в `android/app/build/outputs/apk/debug/app-debug.apk`.
+Это подтверждает native-компиляцию и manifest merge, но не заменяет запуск на
+физическом телефоне.
 
 ## Проверено по исходникам и тестам
 

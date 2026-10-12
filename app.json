@@ -25,7 +25,14 @@
       "expo-sqlite",
       "@kingstinct/react-native-healthkit",
       "react-native-health-connect",
-      "expo-build-properties",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
       "expo-secure-store",
       "expo-web-browser",
       "expo-notifications"

@@ -17,6 +17,7 @@
 
 ## Мобильные платформы
 
+- Android-сборка требует API 26 или новее из-за текущей версии Health Connect.
 - HealthKit и Health Connect требуют development build или release build, а не Expo Go.
 - Реальные разрешения Health должны проверяться на физических устройствах.
 - Native уведомления требуют проверки на целевых версиях Android и iOS.
