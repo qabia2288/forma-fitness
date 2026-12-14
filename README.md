@@ -98,6 +98,7 @@ Review [docs/AUTH.md](docs/AUTH.md) before configuring authentication or deployi
 - [Account sync](docs/ACCOUNT-SYNC.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Backup and restore](docs/BACKUP.md)
+- [Dependency security audit](docs/DEPENDENCY-AUDIT.md)
 - [Device test matrix](docs/DEVICE-TEST-MATRIX.md)
 - [Gym Rush](docs/GYM_RUSH.md)
 - [Known limitations](docs/KNOWN-LIMITATIONS.md)
