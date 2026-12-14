@@ -41,6 +41,19 @@ jobs:
       - name: Build web export
         run: npm run build
 
+      - name: Capture npm audit report
+        run: npm audit --json > npm-audit-report.json || true
+
+      - name: Upload security audit files
+        uses: actions/upload-artifact@v4
+        with:
+          name: forma-security-audit
+          path: |
+            package-lock.json
+            npm-audit-report.json
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
