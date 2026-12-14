@@ -35,12 +35,6 @@ jobs:
       - name: Report dependency audit (temporary release check)
         run: npm audit --json || true
 
-      - name: Apply non-breaking dependency security fixes
-        run: npm audit fix || true
-
-      - name: Reinstall updated lockfile
-        run: npm ci
-
       - name: Typecheck
         run: npm run typecheck
 
