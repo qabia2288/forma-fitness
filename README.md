@@ -130,11 +130,11 @@ Forma is distributed under the [MIT License](LICENSE). Third-party assets and de
 
 ## AI-assisted development
 
-This project was developed and maintained by the repository owner with assistance from OpenAI Codex. AI assistance does not replace maintainer review, testing, or responsibility for the published code.
+The application code, interface, and original visual assets were created by the repository owner with assistance from OpenAI Codex. The repository owner is responsible for reviewing and maintaining the project. Third-party dependencies, fonts, and icon materials retain their own upstream licenses and notices.
 
 ## Contributing
 
-Issues and pull requests are welcome. Before opening a pull request:
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing and [SECURITY.md](SECURITY.md) before reporting a vulnerability. Before opening a pull request:
 
 - explain the problem and expected behavior;
 - include steps to reproduce bugs;

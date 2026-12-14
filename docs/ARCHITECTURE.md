@@ -1,51 +1,37 @@
-> Веб-хранилище обновлено: общий SQLite-движок в браузере, Supabase-снимки с RLS и проверкой ревизии для аккаунтов, IndexedDB для гостя. См. [AUTH.md](AUTH.md). Нативное хранилище остаётся на устройстве. Дальнейшее описание относится к прежнему локальному срезу.
+# Architecture
 
-# Kinetic 0.3 — фактическая архитектура
+Forma is a React Native / Expo / TypeScript fitness journal. The app supports a local guest journal and optional Supabase accounts.
 
-React Native / Expo / TypeScript + Zustand + React Native Paper. Локальное приложение одного пользователя; сервер и аккаунт для работы не нужны.
+## Runtime and state
 
-## Поток данных
+- React Native and Expo provide the application runtime and platform integrations.
+- Zustand holds UI/application state; it is not the durable source of truth.
+- SQLite repositories own structured journal data and use transactions for writes.
+- Shared domain logic is used across the native app and the web preview where supported.
 
-Экран → действие Zustand → репозиторий → последовательная SQLite-транзакция → обновлённый снимок состояния → экран.
+## Storage and accounts
 
-Zustand хранит состояние интерфейса, ошибки и снимки, но не является постоянным хранилищем. В базе сохраняются подходы, даты, отметки, цели и настройки. Скрытая вкладка тренировки остаётся смонтированной, чтобы переключение вкладок не сбрасывало текст. После перезапуска восстанавливаются сохранённые подходы. Таймер хранит время окончания, а не уменьшаемый каждую секунду счётчик.
+- Native builds keep the journal in on-device SQLite.
+- Web guest data is stored locally in the browser using IndexedDB-backed storage.
+- Signed-in web accounts use Supabase snapshots with row-level security (RLS) and revision checks.
+- Account synchronization is not a full offline-first sync engine: there is no realtime transport or durable offline mutation queue.
+- The web backup flow exports JSON. Native backup import/export is not currently available, and JSON backups are not encrypted.
 
-## Локальная схема v3
+See [AUTH.md](AUTH.md), [ACCOUNT-SYNC.md](ACCOUNT-SYNC.md), and [BACKUP.md](BACKUP.md) for the current behavior and limitations.
 
-Авторитетный код SQL — `src/data/migrations.ts`.
+## Health integrations
 
-| Таблица | Содержимое / инвариант |
-|---|---|
-| workouts | id, local_day, JSON Workout; одна активная тренировка через сериализованный start |
-| diary_days | local_day PK, JSON DiaryDay; отдельно отсутствующее, ручное и импортированное значение |
-| settings | key PK, JSON; цели, источник сна, имя, отдых, статус знакомства |
-| weight_entries | local_day PK, kg 20–500, recorded_at; одна запись на день |
-| reward_events | прежний журнал материи, сохранён для совместимости; после исправлений пересчитывается |
-| daily_energy | прежний результат конверсии шагов, не выводится в новом интерфейсе |
-| outbox | прежняя очередь операций; транспорт синхронизации НЕ реализован |
+- HealthKit and Health Connect are optional native integrations.
+- Permissions are requested after the app explains the relevant data access.
+- Health data is read/imported; the app does not write journal data back to the health platforms.
+- Device-level permissions and compatibility still require testing on physical devices.
 
-У старых Workout нет title/plannedExercises — поля необязательные с UI-fallback. Старые Meal без slot попадают в «Перекус»; макросы старых записей сохраняются. Новые записи допускают null вместо неуказанных макросов: null не выдаётся за введённый ноль, карточка предупреждает о неполных итогах. При редактировании еды сохраняются ID и исходное createdAt.
+## Web preview
 
-Миграции транзакционные и возрастающие: v3 добавляет только таблицу веса. Более новая неизвестная версия БД отклоняется. На ошибке открытия promise сбрасывается, возможна повторная попытка. Название файла базы и bundle/package IDs не изменены.
+The web preview is a development/testing path. It uses a local preview server and substitutes supported storage/crypto adapters. It is not a production backend and must not be deployed as one.
 
-## Запись и ошибки
+## Reliability and release status
 
-- `writeTransaction` сериализует операции на одном соединении. Проверка и запись проходят в одной транзакции.
-- Повтор saveSet/addWater/addMeal с тем же ID не создаёт вторую запись; конфликт данных с тем же ID отклоняется.
-- Флаг busy блокирует повторное сохранение до результата.
-- После успешной записи и неудачного чтения интерфейс сообщает «сохранено, обновите экран» и не просит повторять мутацию.
-- Активный подход можно исправить или удалить. Завершённая тренировка пока только для чтения.
-- Undo еды захватывает исходную дату; смена выбранного дня не переносит восстановленную еду в другой день.
-- Единицы явные: кг, повторы, мл, минуты, ккал. Гантели вводятся общим внешним весом обеих гантелей; вес тренажёра — по его шкале.
+Automated tests cover selected domain and repository behavior. They do not replace physical-device testing, accessibility review, end-to-end account/sync testing, or store compliance review.
 
-## Health
-
-Нативный модуль загружается по явному действию. Разрешения запрашиваются после объяснения. Импорт выбранного дня сохраняется атомарно; частичный отказ не превращает прежнее значение в актуальный ноль. Несколько источников сна требуют выбора; интервалы сна обрезаются и дедуплицируются. Даты учитывают локальную зону и DST. Нет фоновой синхронизации, облачной передачи и записи в Health. Реальная совместимость и разрешения требуют проверки на устройствах.
-
-## Веб-предпросмотр
-
-Metro выбирает *.web.ts, вызывающие RPC. preview/server.ts загружает те же репозитории через тестовый TS loader; заменяются только SQLite и Crypto. Данные preview отдельные. Сервер предназначен только для локальной разработки, не для пользователей; список RPC ограничен, origin проверяется. Не использовать как production backend.
-
-## Долг перед релизом
-
-Нормализовать большие истории и добавить пагинацию; экспорт/импорт резервной копии; account boundaries до облачной синхронизации; совместимость multi-device и конфликтов; privacy policy и store disclosures; native permission/device tests; полный accessibility и визуальный проход. Нельзя считать outbox готовой синхронизацией или RPG SQL текущей схемой приложения.
+Known limitations and release checks are tracked in [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md) and [RELEASE-BASELINE.md](RELEASE-BASELINE.md).
