@@ -32,9 +32,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Report dependency audit (temporary release check)
-        run: npm audit --json || true
-
       - name: Typecheck
         run: npm run typecheck
 
@@ -44,7 +41,7 @@ jobs:
       - name: Build web export
         run: npm run build
 
-      - name: Capture dependency audit report
+      - name: Capture npm audit report
         run: npm audit --json > npm-audit-report.json || true
 
       - name: Upload security audit files
