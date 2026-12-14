@@ -27,7 +27,12 @@ jobs:
           set -euo pipefail
           git config user.name "qabia2288"
           git config user.email "$NEW_EMAIL"
-          git fetch origin '+refs/heads/*:refs/heads/*' --tags
+          while IFS= read -r remote_branch; do
+            branch="${remote_branch#origin/}"
+            if ! git show-ref --verify --quiet "refs/heads/$branch"; then
+              git branch "$branch" "refs/remotes/$remote_branch"
+            fi
+          done < <(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin)
           git filter-branch -f --env-filter '
             if [ "$GIT_AUTHOR_EMAIL" = "$OLD_EMAIL" ]; then
               export GIT_AUTHOR_EMAIL="$NEW_EMAIL"
