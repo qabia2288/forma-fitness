@@ -27,10 +27,9 @@ jobs:
           set -euo pipefail
           git config user.name "qabia2288"
           git config user.email "$NEW_EMAIL"
-          while IFS= read -r remote_branch; do
-            branch="${remote_branch#origin/}"
+          while IFS= read -r branch; do
             if ! git show-ref --verify --quiet "refs/heads/$branch"; then
-              git branch "$branch" "refs/remotes/$remote_branch"
+              git branch "$branch" "refs/remotes/origin/$branch"
             fi
           done < <(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin)
           git filter-branch -f --env-filter '
