@@ -26,4 +26,4 @@ npm test
 npm run build
 ```
 
-GitHub Actions uploads the JSON audit report as a short-lived workflow artifact. The audit count is time-sensitive and should be rechecked before each public release.
+GitHub Actions uploads the JSON audit report as a short-lived workflow artifact and fails the build if any critical advisory is present. High and moderate findings remain visible in the artifact for maintainer review. The audit count is time-sensitive and should be rechecked before each public release.
