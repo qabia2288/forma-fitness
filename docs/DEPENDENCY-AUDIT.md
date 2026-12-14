@@ -10,7 +10,7 @@ A non-breaking `npm audit fix` refreshed semver-compatible transitive dependenci
 
 ## Why the remaining findings were not force-upgraded
 
-The remaining findings are concentrated in the Expo / React Native toolchain, including the Expo CLI, Zod, and React Native build/code-generation dependencies. npm's suggested complete fixes require major framework changes (Expo 52 or React Native 0.89), which do not match this project's Expo SDK 55 / React Native 0.83 compatibility baseline.
+The remaining findings are concentrated in the Expo / React Native CLI, build, and code-generation dependency tree, including @expo/cli, Zod, @react-native/dev-middleware, glob, and minimatch. npm audit flags them in the installed dependency graph; this does not by itself establish that each vulnerable path is bundled into the shipped app, so assess the affected tool usage rather than assuming zero exposure. npm's suggested fixes are incompatible with this baseline: Expo 52.0.49 is an older SDK line than this project's Expo SDK 55, while React Native 0.89.0 is a major jump from 0.83.2. The remaining high findings also include Zod <4.6.6, while the current Expo CLI dependency expects Zod 3.x. Applying these as blanket overrides or downgrades could break the Expo toolchain.
 
 Do not run `npm audit fix --force` as a blanket release fix. Reassess the advisories when compatible Expo and React Native patches are available, and validate any targeted override against native builds and device behavior.
 
