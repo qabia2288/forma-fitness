@@ -8,7 +8,7 @@ Only the latest version on the default branch is currently supported. Forma is a
 
 Please do not publish exploitable details in a public issue.
 
-Use GitHub's **Report a vulnerability** option on this repository to send a private security advisory to the maintainer. Include:
+If GitHub's **Report a vulnerability** option is enabled for this repository, use it to send a private security advisory to the maintainer. If that option is unavailable, contact the maintainer privately through the GitHub profile. Do not post exploitable details in a public issue. Include:
 
 - affected version or commit;
 - a concise description and impact;
