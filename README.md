@@ -1,68 +1,144 @@
-# Forma — фитнес-дневник · 0.4.0
+# Forma
 
-Фитнес-дневник по обратной связи: в центре тренировка, питание и личная история. Интерфейс использует обычные понятные названия и не требует разбираться в игровых механиках. Прежние данные и идентификатор приложения сохранены для обновления существующей установки.
+**A workout and fitness journal for recording training, nutrition, and personal progress.**
 
-## Что реализовано
+Forma is a React Native / Expo app with a web build. It focuses on making everyday logging straightforward: record a workout, keep a simple food diary, and review the entries you have actually made.
 
-- **Сегодня:** выбранный день, неделя активности, продолжение тренировки, шаги, вода, питание и самочувствие. Пустая база без выдуманных показателей.
-- **Тренировки:** быстрый старт планов «Всё тело», «Верх тела» и «Ноги»; поиск по 38 упражнениям и 6 группам мышц; отдельная история завершённых тренировок; повтор списка прошлой тренировки; вес и повторы; необязательная оценка усилия; исправление/удаление подходов в активных и завершённых тренировках; сохраняемый таймер отдыха; завершение без обязательной оценки.
-- **Игра:** Gym Rush — аркада на 60 секунд в отдельной вкладке между тренировкой и питанием. Собирай блины и доставляй к стойке: большой груз замедляет, но приносит больше очков. Движущиеся препятствия, три ступени сложности, личный рекорд и открываемые цветовые стили. Управление пальцем, мышью, WASD/стрелками. Пауза при смене раздела, сворачивании и окончании отдыха. Игра не меняет реальные показатели.
-- **Питание:** завтрак, обед, ужин и перекусы; название и калории; необязательные макросы; недавние блюда; исправление; удаление с восстановлением в исходную дату.
-- **Прогресс:** реальные завершённые тренировки за 7 дней, ритм за 30 дней (подходы, упражнения и записанный внешний объём) и записи веса тела с исправлением и удалением. Подробная история тренировок находится внутри вкладки «Тренировка». Вес не получает оценки «хорошо/плохо».
-- **Настройки:** светлая/тёмная тема с мгновенным переключением и сохранением на устройстве; имя, отдых, личные цели шагов/воды; ручное подключение Health; статусы импорта, выбор источника сна и удаление локальной активности.
-- **Аккаунт:** Supabase Email + Пароль, регистрация, подтверждение почты, повтор письма, сохранение сессии и выход. Гостевой дневник и аккаунты разделены. Настройки запуска и оставшиеся ограничения: [docs/AUTH.md](docs/AUTH.md).
-- **Надёжность:** SQLite, последовательные транзакции, сохранение подходов сразу, миграция v1/v2 → v3 без сброса тренировок.
+> **Project status:** Work in progress. This is not a store-ready release. Read [Known limitations](docs/KNOWN-LIMITATIONS.md) before relying on the app.
 
-## Запуск на устройстве
+## Features
 
-Node 22.13+; для Android — Android Studio/SDK, для iOS — macOS/Xcode.
+- **Daily overview:** selected day, recent activity, workout continuation, steps, water, food entries, and subjective check-ins.
+- **Workout journal:** quick-start plans (Full Body, Upper Body, and Legs), exercise search across 38 exercises and 6 muscle groups, sets with weight and reps, rest timer, workout history, and editing or deleting sets.
+- **Nutrition diary:** meals and snacks, calories, optional macronutrients, recently used foods, editing, and undo for deletions.
+- **Progress:** recorded workouts, training activity summaries, and body-weight entries. The app does not label a body weight as “good” or “bad”.
+- **Gym Rush:** an optional short arcade mini-game. Its score does not change workout records or recommendations.
+- **Appearance and preferences:** light and dark themes, personal step and water goals, rest duration, and optional health-data import.
+- **Health integrations:** read access to supported HealthKit / Health Connect data where configured and permitted. Health data is not a medical diagnosis.
+- **Data storage:** SQLite-based journal storage, migrations, and repository tests. Web account and guest storage behavior is documented in [Authentication](docs/AUTH.md) and [Account sync](docs/ACCOUNT-SYNC.md).
 
-```sh
+## Screenshots and preview
+
+Screenshots and preview assets are maintained in the `assets/` and `preview/` directories where applicable. The project is still being tested; do not treat screenshots or a successful web export as proof that every native device flow has been verified.
+
+## Tech stack
+
+- React Native 0.83
+- Expo SDK 55
+- React 19
+- TypeScript
+- SQLite / Expo SQLite
+- Supabase authentication and web account storage
+- Zustand and React Native Paper
+
+## Getting started
+
+### Requirements
+
+- Node.js 22.13 or newer
+- npm
+- Android Studio and Android SDK for Android builds
+- macOS and Xcode for iOS builds
+
+### Install and validate
+
+```bash
 npm ci
 npm run typecheck
 npm test
-npm run android
-# либо на macOS
-npm run ios
 ```
 
-После установки development build: `npm start`. HealthKit/Health Connect требуют нативной сборки; Expo Go не подходит. Подключение: **Сегодня → профиль → Шаги и сон с телефона**. Без доступа можно вести ручной дневник.
+### Run on Android
 
-## Локальный веб-предпросмотр для разработки
+```bash
+npm run android
+npm start
+```
 
-```sh
+### Run on iOS
+
+On macOS with Xcode installed:
+
+```bash
+npm run ios
+npm start
+```
+
+HealthKit and Health Connect require a native development or release build. Expo Go is not sufficient for those native integrations.
+
+### Build the web version
+
+```bash
+npm run build
+```
+
+The static web export is written to `dist/`. For a local preview:
+
+```bash
 npm run preview:build
 npm run preview:serve
 ```
 
-Адрес на машине разработчика: `http://localhost:8082`. Веб-версия больше не требует RPC-сервера: данные аккаунта сохраняются прямо в Supabase с RLS, гостевые — в IndexedDB этого браузера. `npm run build` создаёт статическую сборку `dist`, пригодную для HTTPS-хостинга. Старые серверные SQLite сохранены только для разработки; они не публикуются и автоматически не импортируются в облако. Health в вебе недоступен. Нативные сборки пока используют SQLite на устройстве.
+The local preview server is for development, not a production backend.
 
-## Проверено / не проверено
+## Configuration
 
-- TypeScript: без ошибок.
-- Светлая/тёмная тема: в браузере проверены все пять разделов, форма питания, переключение без сброса текста и восстановление выбранной темы после перезагрузки. Игровое поле сохраняет тёмное оформление; его меню и показатели адаптируются к теме.
-- 65 автоматических тестов: расчёты и репозитории, изоляция аккаунтов, сохранение веб-дневника, откат ошибок и конфликты двух устройств.
-- Expo export: Android Hermes, iOS Hermes, web — успешно. Это экспорт JavaScript, не подписанные APK/IPA и не запуск на телефоне.
-- В облачном браузере проверены экраны «Сегодня», «Тренировки», «Питание» и «Прогресс», а также сквозная запись подхода и приёма пищи. Проверка клавиатуры, небольших экранов, VoiceOver/TalkBack и реальных Health-разрешений остаётся обязательной.
+The app uses public client-side Supabase configuration. You can provide it through:
 
-## Ограничения
+- `EXPO_PUBLIC_SUPABASE_URL`
+- `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-Это рабочая версия, ещё не релиз для магазинов. Веб и код нативного приложения подключены к одному облачному дневнику аккаунта; нужен интернет. Гостевой дневник остаётся локальным. Веб поддерживает резервную копию журнала в JSON, нативная версия — перенос завершённых записей из старой локальной базы аккаунта. Синхронизация на физических устройствах пока не проверена. База продуктов, сканер штрихкодов и собственные упражнения не реализованы. История содержит все тренировки; календарь и список позволяют открыть старые записи. Сохранённые записи переживают перезапуск, незаписанный текст формы — нет. Подробности: docs/ACCOUNT-SYNC.md и docs/BACKUP.md.
+A publishable key is intended for client applications; it is **not** a substitute for server-side credentials. Never commit a Supabase service-role key, database password, SMTP credential, signing key, or other secret.
 
-## Навигация по проекту
+Review [docs/AUTH.md](docs/AUTH.md) before configuring authentication or deploying the web build. Public registration and password recovery require a properly configured email provider; do not disable email confirmation as a workaround.
 
-- `docs/PRODUCT.md` — продуктовые решения, пользовательские сценарии, дизайн и критерии приёмки.
-- `docs/GYM_RUSH.md` — правила новой игры, хранение результатов, границы первой версии и проверки.
-- `docs/ARCHITECTURE.md` — фактическая архитектура и модель данных версии 0.3.
-- `src/theme/` — общие светлая/тёмная палитры и провайдер темы. Выбор хранится отдельно от профиля: SQLite на телефоне, localStorage в браузере.
-- `src/components/design.tsx` — адаптивные к теме размеры, стили и компоненты.
-- `src/screens/` — пять актуальных экранов.
-- `src/data/` — миграции и репозитории; `*.web.ts` подключают веб-хранилище: Supabase для аккаунтов и IndexedDB для гостя.
-- `src/health/` — платформенные адаптеры чтения здоровья.
-- `tests/` — тесты домена и репозиториев с настоящим SQLite Node-адаптером.
-- `docs/RELEASE-BASELINE.md` — актуальный результат автоматических проверок и release baseline.
-- `docs/DEVICE-TEST-MATRIX.md` — ручная матрица проверки Android, iOS и Web.
-- `docs/KNOWN-LIMITATIONS.md` — ограничения, которые остаются до публичного релиза.
-- `docs/archive/` — прежняя RPG-концепция и SQL-эскиз, не схема текущего приложения.
+## Project documentation
 
-Игровые типы и расчёты сохранены для совместимости, но не управляют пользовательскими решениями. Никакая формула не выдаётся за измерение состояния нервной системы. Приложение не назначает диету и не увеличивает рабочие веса автоматически.
+- [Authentication and hosting](docs/AUTH.md)
+- [Account sync](docs/ACCOUNT-SYNC.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Backup and restore](docs/BACKUP.md)
+- [Device test matrix](docs/DEVICE-TEST-MATRIX.md)
+- [Gym Rush](docs/GYM_RUSH.md)
+- [Known limitations](docs/KNOWN-LIMITATIONS.md)
+- [Release baseline](docs/RELEASE-BASELINE.md)
+- [Product decisions](docs/PRODUCT.md)
+
+A Russian getting-started note is available in [START-HERE_RU.md](START-HERE_RU.md).
+
+## Testing and CI
+
+GitHub Actions runs the following checks on pushes to `main` and pull requests:
+
+1. Install dependencies with `npm ci`.
+2. Run TypeScript checks with `npm run typecheck`.
+3. Run automated tests with `npm test`.
+4. Build the web export with `npm run build`.
+
+These checks do not replace testing on physical Android and iOS devices. See [docs/DEVICE-TEST-MATRIX.md](docs/DEVICE-TEST-MATRIX.md) for outstanding manual checks.
+
+## Privacy and safety notes
+
+- Health-related values are user-provided or imported from supported platform APIs; the app is not a medical device and does not diagnose conditions.
+- The app does not prescribe diets or automatically increase training weights.
+- Do not use the app as a substitute for professional medical advice.
+- Review the platform permissions and the data-storage documentation before using real personal data.
+
+## Open-source license
+
+Forma is distributed under the [MIT License](LICENSE). Third-party assets and dependencies may have their own licenses; see the notices included with those materials and their upstream projects.
+
+## AI-assisted development
+
+This project was developed and maintained by the repository owner with assistance from OpenAI Codex. AI assistance does not replace maintainer review, testing, or responsibility for the published code.
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening a pull request:
+
+- explain the problem and expected behavior;
+- include steps to reproduce bugs;
+- add or update tests when behavior changes;
+- run `npm run typecheck`, `npm test`, and `npm run build`.
+
+Please do not include personal health data, credentials, or private account information in issues, screenshots, logs, or pull requests.
